@@ -651,6 +651,22 @@
       border-radius: 12px;
       background: #fff;
     }
+    .report-gif-save {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 9px 22px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      box-shadow: 0 3px 10px rgba(99,102,241,0.3);
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .report-gif-save:active { transform: scale(0.97); }
+
     .report-flip-hint {
       font-size: 13px;
       font-weight: 600;
@@ -1676,10 +1692,76 @@
         img.alt = `GIF earned on read ${i + 1}`;
         img.src = sessionGifs[i] || "rocket_book_logo.png";
         img.onerror = () => { img.onerror = null; img.src = "rocket_book_logo.png"; };
+        const save = document.createElement("span");
+        save.className = "report-gif-save";
+        save.setAttribute("role", "button");
+        save.tabIndex = 0;
+        save.textContent = "Save GIF";
+        save.addEventListener("click", (e) => { e.stopPropagation(); saveReportGif(i, save); });
+        save.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); saveReportGif(i, save); }
+        });
         item.appendChild(label);
         item.appendChild(img);
+        item.appendChild(save);
         back.appendChild(item);
+        prefetchReportGif(i); // ready before the tap, so the share sheet can open right away
       }
+    }
+
+    // Saving a GIF: fetch the full-quality animated GIF and hand it to the share sheet
+    // ("Save Image" puts it in Photos, still animated). Without a share sheet it downloads.
+    const gifBlobs = {};
+    function fullQualityGifUrl(url) {
+      // Giphy's small preview (.../200.gif) has a full-size sibling (.../giphy.gif) at the same path.
+      return /giphy\.com\//.test(url) ? url.replace(/\/200(_d)?\.gif/, "/giphy.gif") : url;
+    }
+    async function fetchGifBlob(url) {
+      const res = await fetch(url, { mode: "cors" });
+      if (!res.ok) throw new Error("GIF " + res.status);
+      return res.blob();
+    }
+    function prefetchReportGif(i) {
+      const src = sessionGifs[i];
+      if (!src || gifBlobs[src]) return gifBlobs[src];
+      gifBlobs[src] = fetchGifBlob(fullQualityGifUrl(src))
+        .catch(() => fetchGifBlob(src))
+        .catch(() => null);
+      return gifBlobs[src];
+    }
+    async function saveReportGif(i, btn) {
+      const src = sessionGifs[i];
+      if (!src) return;
+      const original = btn.textContent;
+      btn.textContent = "Getting GIF...";
+      const blob = await prefetchReportGif(i);
+      if (!blob) {
+        // Could not download it here: open the GIF so it can be saved with a long press.
+        btn.textContent = original;
+        window.open(src, "_blank");
+        return;
+      }
+      const name = `fast-fluent-read-${i + 1}.gif`;
+      const file = new File([blob], name, { type: "image/gif" });
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: `Fast & Fluent Read ${i + 1}` });
+          btn.textContent = "Saved!";
+        } else {
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(file);
+          a.download = name;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+          btn.textContent = "Saved!";
+        }
+      } catch (e) {
+        // AbortError = closed the share sheet. NotAllowedError = the tap expired while
+        // the GIF downloaded; it is ready now, so a second tap opens the sheet.
+        btn.textContent = e && e.name === "NotAllowedError" ? "Tap again to save" : original;
+        return;
+      }
+      setTimeout(() => { btn.textContent = original; }, 2200);
     }
 
     function setReportFlipped(flipped) {
