@@ -112,17 +112,55 @@
     } catch (error) {}
   }
 
+
+  // Version label at the bottom of the hamburger menu, e.g. "Version 27 · Dec 3, 2026".
+  // It comes from the installed update (the service worker cache name, which every
+  // release bumps), so it always shows what this device is actually running.
+  const CACHE_RE = /rocket-book-games-(\d{4})-(\d{2})-(\d{2})-v(\d+)/;
+  function formatVersion(m) {
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    return `Version ${Number(m[4])} \u00b7 ${date}`;
+  }
+  async function findVersion() {
+    try {
+      if (window.caches) {
+        const best = (await caches.keys()).map((k) => k.match(CACHE_RE)).filter(Boolean)
+          .sort((a, b) => Number(b[4]) - Number(a[4]))[0];
+        if (best) return formatVersion(best);
+      }
+    } catch (e) {}
+    try {
+      const res = await fetch("service-worker.js", { cache: "no-store" });
+      const m = (await res.text()).match(CACHE_RE);
+      if (m) return formatVersion(m);
+    } catch (e) {}
+    return "";
+  }
+  function showMenuVersion() {
+    const sheet = document.getElementById("menuSheet");
+    if (!sheet || sheet.querySelector(".menu-build")) return;
+    const el = document.createElement("div");
+    el.className = "menu-build";
+    el.style.cssText = "font-size:11px;color:var(--muted,#64748b);opacity:.8;font-weight:600;text-align:center;padding:0 14px 8px;margin-top:-4px;";
+    sheet.appendChild(el);
+    findVersion().then((v) => { if (v) el.textContent = v; else el.remove(); });
+  }
+
   window.RocketBookApp = {
     version: APP_VERSION,
     isStandaloneMode,
     showCelebrationImage,
-    checkForUpdate
+    checkForUpdate,
+    showMenuVersion
   };
 
   updateModeClass();
   updateViewportSize();
   registerServiceWorker();
   checkForUpdate();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", showMenuVersion);
+  else showMenuVersion();
 
   window.addEventListener("resize", updateViewportSize);
   window.addEventListener("orientationchange", updateViewportSize);
