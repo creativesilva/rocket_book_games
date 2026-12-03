@@ -1,5 +1,5 @@
 (function () {
-  const APP_VERSION = "2026-04-28-fast-emoji-1";
+  const APP_VERSION = "2026-12-03-v27";
   const VERSION_KEY = "rocketBookGamesVersion";
   const docEl = document.documentElement;
 
