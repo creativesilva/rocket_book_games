@@ -600,6 +600,9 @@
       transform-style: preserve-3d;
     }
     .report-flip.is-flipped .report-flip-inner { transform: rotateY(180deg); }
+    .report-flip.is-settled .report-flip-inner { transform: none; }
+    .report-flip.is-settled .report-back { transform: none; }
+    .report-flip.is-settled .report-front { visibility: hidden; }
     .report-face {
       position: absolute;
       inset: 0;
@@ -927,7 +930,7 @@
           <span class="report-face report-front report-canvas-wrap">
             <canvas id="reportCanvas" width="320" height="220"></canvas>
           </span>
-          <span class="report-face report-back" id="reportBack"></span>
+          <span class="report-face report-back scrollable" id="reportBack"></span>
         </span>
       </div>
       <div class="report-flip-hint" id="reportFlipHint">Tap the card to see your 3 GIFs</div>
@@ -1767,6 +1770,13 @@
     function setReportFlipped(flipped) {
       const card = document.getElementById("reportFlip");
       const inner = card.querySelector(".report-flip-inner");
+      if (card.classList.contains("is-settled")) {
+        // Put the 3D rotation back without animating, so flipping back turns smoothly.
+        inner.style.transition = "none";
+        card.classList.remove("is-settled");
+        void inner.offsetWidth;
+        inner.style.transition = "";
+      }
       // Front keeps the chart's shape; the back grows taller so each GIF shows large.
       // (The card may still be hidden when the report opens, so only measure when it has a size.)
       const w = card.clientWidth;
@@ -1789,6 +1799,11 @@
     }
 
     const reportFlipEl = document.getElementById("reportFlip");
+    reportFlipEl.querySelector(".report-flip-inner").addEventListener("transitionend", (e) => {
+      if (e.propertyName === "transform" && reportFlipEl.classList.contains("is-flipped")) {
+        reportFlipEl.classList.add("is-settled");
+      }
+    });
     reportFlipEl.addEventListener("click", () => {
       setReportFlipped(!reportFlipEl.classList.contains("is-flipped"));
     });
