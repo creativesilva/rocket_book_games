@@ -1,4 +1,4 @@
-const CACHE_NAME = "rocket-book-games-2026-12-02-v26";
+const CACHE_NAME = "rocket-book-games-2026-12-03-v27";
 
 const SHELL_ASSETS = [
   "./",
