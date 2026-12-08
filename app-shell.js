@@ -1,5 +1,5 @@
 (function () {
-  const APP_VERSION = "2026-12-03-v28";
+  const APP_VERSION = "2026-12-08-v29";
   const VERSION_KEY = "rocketBookGamesVersion";
   const docEl = document.documentElement;
 
