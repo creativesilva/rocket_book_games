@@ -779,6 +779,22 @@
       transition: transform 0.08s ease;
     }
     .audio-btn.visible { display: flex; }
+
+    .undo-btn {
+      visibility: hidden; /* keeps its space so the buttons below never jump */
+      background: rgba(255,255,255,0.9);
+      border: 1px solid rgba(99,102,241,0.25);
+      border-radius: 999px;
+      color: #4f46e5;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 8px 18px;
+      margin: 2px auto 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      cursor: pointer;
+    }
+    .undo-btn.visible { visibility: visible; }
+    .undo-btn:active { transform: scale(0.95); }
     .audio-btn:active { transform: scale(0.91); }
 
     /* Soft white fade at the bottom of the card so the gradient dissolves gently */
@@ -899,6 +915,7 @@
         </svg>
       </button>
       <div class="mode-label" id="fastModeLabel"></div>
+      <button class="undo-btn" id="fastUndoBtn" type="button" aria-label="Oops, go back to the last sentence">&#x21A9; Oops, go back</button>
 
       <div class="segmented-actions" style="grid-template-columns:1fr 1fr 1fr">
         <button class="neutral-btn segment-btn segment-left" id="fastResetBtn" type="button">Reset</button>
@@ -1033,6 +1050,7 @@
     let currentMode = "home";
     let fastDeck = [];
     let fastIndex = 0;
+    let fastDoneTimes = []; // clock reading at each Done tap, so "Oops, go back" can roll the clock back to it
     let fastHardMode = false;
     let fastTimerInterval = null;
     let fastStartTime = null;
@@ -1283,6 +1301,7 @@
         audio: d.audio || null
       }));
       fastIndex = 0;
+      fastDoneTimes = [];
       fastHardMode = false;
     }
 
@@ -1294,6 +1313,7 @@
         audio: null
       })));
       fastIndex = 0;
+      fastDoneTimes = [];
       fastHardMode = true;
     }
 
@@ -1303,6 +1323,7 @@
 
     function showFastSentence() {
       const entry = fastDeck[fastIndex];
+      document.getElementById("fastUndoBtn").classList.toggle("visible", fastIndex > 0);
       sentenceText.innerHTML = entry.html;
       // Speaker button: visible only in easy mode when audio exists
       fastAudioBtn.classList.toggle("visible", !fastHardMode && !!entry.audio);
@@ -1367,6 +1388,7 @@
     function advanceFastSentence() {
       stopSentenceAudio();
       playCorrectSound();
+      fastDoneTimes.push(fastStartTime ? Date.now() - fastStartTime : fastElapsedMs);
       fastIndex++;
       if (fastIndex >= fastDeck.length) {
         if (fastPracticeMode) {
@@ -1412,6 +1434,21 @@
       showFastSentence();
     }
 
+    // "Oops, go back": return to the previous sentence after an accidental Done, and roll the
+    // clock back to the moment of that tap so the seconds spent fixing it don't count.
+    function undoFastSentence() {
+      if (fastIndex <= 0) return;
+      stopSentenceAudio();
+      fastIndex--;
+      const t = fastDoneTimes.pop();
+      if (fastStartTime && typeof t === "number") {
+        fastStartTime = Date.now() - t;
+        fastElapsedMs = t;
+        timerText.textContent = formatTime(t);
+      }
+      showFastSentence();
+    }
+
     // Reset stays in game — rebuilds deck in the same mode and restarts timer
     function resetFastGame() {
       stopSentenceAudio();
@@ -1439,6 +1476,7 @@
       timerText.textContent = "00:00.0";
       fastDeck = [];
       fastIndex = 0;
+      fastDoneTimes = [];
       fastHardMode = false;
       fastPracticeMode = false;
       sessionRuns = [];
@@ -1844,6 +1882,7 @@
       window.location.href = "index.html";
     });
     document.getElementById("fastDoneBtn").addEventListener("click", advanceFastSentence);
+    document.getElementById("fastUndoBtn").addEventListener("click", undoFastSentence);
     document.getElementById("fastResetBtn").addEventListener("click", resetFastGame);
     document.getElementById("fastGameBackBtn").addEventListener("click", backToFastHome);
     fastAudioBtn.addEventListener("click", playCurrentSentenceAudio);
